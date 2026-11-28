@@ -1,23 +1,37 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="Theme.PDF88" parent="Theme.Material3.Light.NoActionBar">
-        <item name="android:windowBackground">@color/bg_light</item>
-        <item name="android:textColorPrimary">@color/text_light</item>
-        <item name="colorPrimary">@color/btn_light</item>
-        <item name="colorOnPrimary">@color/btn_text_light</item>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.PDF88" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#6200EE</item>
+        <item name="colorPrimaryVariant">#3700B3</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#757575</item>
     </style>
 
-    <style name="Theme.PDF88.Dark" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">@color/bg_dark</item>
-        <item name="android:textColorPrimary">@color/text_dark</item>
-        <item name="colorPrimary">@color/btn_dark</item>
-        <item name="colorOnPrimary">@color/btn_text_dark</item>
+    <style name="Theme.PDF88_Dark" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#BB86FC</item>
+        <item name="colorPrimaryVariant">#3700B3</item>
+        <item name="colorOnPrimary">#000000</item>
+        <item name="android:colorBackground">#121212</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#B3B3B3</item>
     </style>
 
-    <style name="Theme.PDF88.HC" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">@color/bg_hc</item>
-        <item name="android:textColorPrimary">@color/text_hc</item>
-        <item name="colorPrimary">@color/btn_hc</item>
-        <item name="colorOnPrimary">@color/btn_text_hc</item>
+    <style name="Theme.PDF88_Sepia" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#8D6E63</item>
+        <item name="colorPrimaryVariant">#5D4037</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:colorBackground">#F4ECD8</item>
+        <item name="android:textColorPrimary">#3E2723</item>
+        <item name="android:textColorSecondary">#5D4037</item>
+    </style>
+
+    <style name="Theme.PDF88_HC" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#FFFF00</item>
+        <item name="colorPrimaryVariant">#FFEA00</item>
+        <item name="colorOnPrimary">#000000</item>
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:textColorPrimary">#FFFF00</item>
+        <item name="android:textColorSecondary">#FFFFFF</item>
     </style>
 </resources>
