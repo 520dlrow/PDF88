@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnTheme.setOnClickListener {
-            currentThemeIndex = (currentThemeIndex + 1) % 3
+            currentThemeIndex = (currentThemeIndex + 1) % 4
             getSharedPreferences("pdf88_prefs", MODE_PRIVATE).edit().putInt("theme_index", currentThemeIndex).apply()
             recreate()
         }
@@ -95,7 +95,8 @@ class MainActivity : AppCompatActivity() {
         currentThemeIndex = prefs.getInt("theme_index", 0)
         when (currentThemeIndex) {
             1 -> setTheme(R.style.Theme_PDF88_Dark)
-            2 -> setTheme(R.style.Theme_PDF88_HC)
+            2 -> setTheme(R.style.Theme_PDF88_Sepia)
+            3 -> setTheme(R.style.Theme_PDF88_HC)
             else -> setTheme(R.style.Theme_PDF88)
         }
     }
