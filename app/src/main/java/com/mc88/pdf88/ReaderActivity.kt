@@ -32,7 +32,8 @@ class ReaderActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("pdf88_prefs", MODE_PRIVATE)
         when (prefs.getInt("theme_index", 0)) {
             1 -> setTheme(R.style.Theme_PDF88_Dark)
-            2 -> setTheme(R.style.Theme_PDF88_HC)
+            2 -> setTheme(R.style.Theme_PDF88_Sepia)
+            3 -> setTheme(R.style.Theme_PDF88_HC)
             else -> setTheme(R.style.Theme_PDF88)
         }
         super.onCreate(savedInstanceState)
