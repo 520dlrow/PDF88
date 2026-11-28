@@ -1,11 +1,14 @@
 package com.mc88.pdf88
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.view.MotionEvent
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.Toast
@@ -14,11 +17,16 @@ import androidx.appcompat.app.AppCompatActivity
 class ReaderActivity : AppCompatActivity() {
 
     private var pdfRenderer: PdfRenderer? = null
+    private var fileDescriptor: ParcelFileDescriptor? = null
     private var currentPage = 0
     private var pageCount = 0
     private lateinit var ivPdfPage: ImageView
     private lateinit var pdfUriString: String
-    private lateinit var pdfName: String
+
+    private val matrix = Matrix()
+    private var lastX = 0f
+    private var lastY = 0f
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val prefs = getSharedPreferences("pdf88_prefs", MODE_PRIVATE)
@@ -39,18 +47,15 @@ class ReaderActivity : AppCompatActivity() {
         val btnZoomOut = findViewById<Button>(R.id.btnZoomOut)
 
         pdfUriString = intent.getStringExtra("pdfUri") ?: ""
-        pdfName = intent.getStringExtra("pdfName") ?: ""
 
         try {
             val uri = Uri.parse(pdfUriString)
-            val fileDescriptor = contentResolver.openFileDescriptor(uri, "r")
+            fileDescriptor = contentResolver.openFileDescriptor(uri, "r")
             if (fileDescriptor != null) {
-                pdfRenderer = PdfRenderer(fileDescriptor)
+                pdfRenderer = PdfRenderer(fileDescriptor!!)
                 pageCount = pdfRenderer?.pageCount ?: 0
-                
                 val savedPage = prefs.getInt("bm_$pdfUriString", 0)
                 currentPage = if (savedPage < pageCount) savedPage else 0
-                
                 showPage(currentPage)
             }
         } catch (e: Exception) {
@@ -80,27 +85,80 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         btnZoomIn.setOnClickListener {
-            ivPdfPage.scaleX += 0.2f
-            ivPdfPage.scaleY += 0.2f
+            applyZoom(1.3f)
         }
 
         btnZoomOut.setOnClickListener {
-            if (ivPdfPage.scaleX > 0.6f) {
-                ivPdfPage.scaleX -= 0.2f
-                ivPdfPage.scaleY -= 0.2f
-            }
+            applyZoom(0.7f)
         }
+
+        setupTouchListener()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupTouchListener() {
+        ivPdfPage.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    lastX = event.x
+                    lastY = event.y
+                    activePointerId = event.getPointerId(0)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val pointerIndex = event.findPointerIndex(activePointerId)
+                    if (pointerIndex != -1) {
+                        val x = event.getX(pointerIndex)
+                        val y = event.getY(pointerIndex)
+                        val dx = x - lastX
+                        val dy = y - lastY
+                        matrix.postTranslate(dx, dy)
+                        ivPdfPage.imageMatrix = matrix
+                        lastX = x
+                        lastY = y
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    activePointerId = MotionEvent.INVALID_POINTER_ID
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    val pointerIndex = event.actionIndex
+                    val pointerId = event.getPointerId(pointerIndex)
+                    if (pointerId == activePointerId) {
+                        val newPointerIndex = if (pointerIndex == 0) 1 else 0
+                        lastX = event.getX(newPointerIndex)
+                        lastY = event.getY(newPointerIndex)
+                        activePointerId = event.getPointerId(newPointerIndex)
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    private fun applyZoom(factor: Float) {
+        val centerX = ivPdfPage.width / 2f
+        val centerY = ivPdfPage.height / 2f
+        matrix.postScale(factor, factor, centerX, centerY)
+        ivPdfPage.imageMatrix = matrix
     }
 
     private fun showPage(pageIndex: Int) {
         try {
-            val page = pdfRenderer?.openPage(pageIndex) ?: return
-            val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(Color.WHITE)
-            val canvas = android.graphics.Canvas(bitmap)
-            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            ivPdfPage.setImageBitmap(bitmap)
-            page.close()
+            pdfRenderer?.openPage(pageIndex)?.use { page ->
+                val scale = 3.0f
+                val renderWidth = (page.width * scale).toInt()
+                val renderHeight = (page.height * scale).toInt()
+                
+                val bitmap = Bitmap.createBitmap(renderWidth, renderHeight, Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(Color.WHITE)
+                val canvas = android.graphics.Canvas(bitmap)
+                
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                
+                ivPdfPage.setImageBitmap(bitmap)
+                matrix.reset()
+                ivPdfPage.imageMatrix = matrix
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -109,5 +167,6 @@ class ReaderActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         pdfRenderer?.close()
+        fileDescriptor?.close()
     }
 }
