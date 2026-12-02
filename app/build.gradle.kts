@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.mc88.pdf88"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -27,7 +27,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    
+
     packaging {
         resources {
             excludes += setOf(
