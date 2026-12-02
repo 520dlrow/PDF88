@@ -22,6 +22,15 @@ jobs:
         distribution: 'temurin'
         cache: gradle
 
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v3
+
+    - name: Generate Gradle Wrapper
+      run: gradle wrapper
+
+    - name: Grant execute permission for gradlew
+      run: chmod +x ./gradlew
+
     - name: Download Required JS Libraries
       run: |
         mkdir -p app/src/main/assets
@@ -32,9 +41,6 @@ jobs:
         curl -L -o app/src/main/assets/d3.min.js "https://d3js.org/d3.v3.min.js"
         curl -L -o app/src/main/assets/pptxjs.js "https://raw.githubusercontent.com/meshesha/PPTXjs/master/js/pptxjs.js"
         curl -L -o app/src/main/assets/divs2slides.js "https://raw.githubusercontent.com/meshesha/PPTXjs/master/js/divs2slides.js"
-
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
 
     - name: Build Debug APK
       run: ./gradlew assembleDebug
