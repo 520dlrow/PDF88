@@ -56,6 +56,6 @@ dependencies {
     
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("org.apache.poi:poi:5.2.3")
-    implementation("org.apache.poi:poi-ooxml:5.2.3")
+    implementation("org.apache.poi:poi-ooxml-full:5.2.3")
     implementation("org.apache.poi:poi-scratchpad:5.2.3")
 }
