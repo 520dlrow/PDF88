@@ -39,7 +39,7 @@ class ReaderActivity : AppCompatActivity() {
     private var fileDescriptor: ParcelFileDescriptor? = null
     private var currentPage = 0
     private var pageCount = 0
-    
+
     private lateinit var ivPdfPage: ImageView
     private lateinit var tvTextContent: TextView
     private lateinit var scrollViewText: ScrollView
@@ -48,7 +48,7 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var zoomControls: LinearLayout
     private lateinit var navControls: LinearLayout
     private lateinit var btnBookmark: Button
-    
+
     private lateinit var fileUriString: String
     private lateinit var fileName: String
 
@@ -77,7 +77,7 @@ class ReaderActivity : AppCompatActivity() {
         zoomControls = findViewById(R.id.zoomControls)
         navControls = findViewById(R.id.navControls)
         btnBookmark = findViewById(R.id.btnBookmark)
-        
+
         val btnBack = findViewById<Button>(R.id.btnBack)
         val btnPrev = findViewById<Button>(R.id.btnPrev)
         val btnNext = findViewById<Button>(R.id.btnNext)
@@ -226,7 +226,7 @@ class ReaderActivity : AppCompatActivity() {
                 val inputStream = contentResolver.openInputStream(uri)
                 val bitmap = BitmapFactory.decodeStream(inputStream)
                 inputStream?.close()
-                
+
                 withContext(Dispatchers.Main) {
                     if (bitmap != null) {
                         ivPdfPage.setImageBitmap(bitmap)
@@ -264,7 +264,7 @@ class ReaderActivity : AppCompatActivity() {
                     webView.settings.javaScriptEnabled = true
                     webView.settings.domStorageEnabled = true
                     webView.settings.allowFileAccess = true
-                    
+
                     val assetLoader = WebViewAssetLoader.Builder()
                         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this@ReaderActivity))
                         .addPathHandler("/cache/", WebViewAssetLoader.InternalStoragePathHandler(this@ReaderActivity, cacheDir))
@@ -275,7 +275,8 @@ class ReaderActivity : AppCompatActivity() {
                             view: WebView?,
                             request: WebResourceRequest?
                         ): WebResourceResponse? {
-                            return assetLoader.shouldInterceptRequest(request?.url)
+                            val reqUri = request?.url ?: return null
+                            return assetLoader.shouldInterceptRequest(reqUri)
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
@@ -285,7 +286,7 @@ class ReaderActivity : AppCompatActivity() {
                             webView.evaluateJavascript(js, null)
                         }
                     }
-                    
+
                     webView.loadUrl("https://appassets.androidplatform.net/assets/viewer.html")
                 }
             } catch (e: Exception) {
@@ -304,7 +305,7 @@ class ReaderActivity : AppCompatActivity() {
             try {
                 val uri = Uri.parse(fileUriString)
                 val inputStream = contentResolver.openInputStream(uri)
-                
+
                 val extractor = ExtractorFactory.createExtractor(inputStream)
                 val extractedText = extractor.text
                 extractor.close()
@@ -396,13 +397,13 @@ class ReaderActivity : AppCompatActivity() {
                 val scale = 3.0f
                 val renderWidth = (page.width * scale).toInt()
                 val renderHeight = (page.height * scale).toInt()
-                
+
                 val bitmap = Bitmap.createBitmap(renderWidth, renderHeight, Bitmap.Config.ARGB_8888)
                 bitmap.eraseColor(Color.WHITE)
                 val canvas = android.graphics.Canvas(bitmap)
-                
+
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                
+
                 ivPdfPage.setImageBitmap(bitmap)
                 matrix.reset()
                 ivPdfPage.imageMatrix = matrix
