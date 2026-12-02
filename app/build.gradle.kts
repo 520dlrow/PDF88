@@ -55,7 +55,9 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    
     implementation("org.apache.poi:poi:5.2.3")
-    implementation("org.apache.poi:poi-ooxml-full:5.2.3")
+    implementation("org.apache.poi:poi-ooxml:5.2.3")
     implementation("org.apache.poi:poi-scratchpad:5.2.3")
+    implementation("org.apache.xmlbeans:xmlbeans:5.1.1")
 }
