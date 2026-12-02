@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.view.MotionEvent
 import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -247,6 +249,33 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
+    private inner class AndroidBridge(private val docUrl: String, private val docExt: String) {
+        @JavascriptInterface
+        fun getFileUrl(): String = docUrl
+
+        @JavascriptInterface
+        fun getFileExtension(): String = docExt
+
+        @JavascriptInterface
+        fun onRenderSuccess() {
+            runOnUiThread {
+                progressBar.visibility = View.GONE
+            }
+        }
+
+        @JavascriptInterface
+        fun onRenderError(message: String) {
+            runOnUiThread {
+                progressBar.visibility = View.GONE
+                Toast.makeText(
+                    this@ReaderActivity,
+                    if (message.isNotBlank()) "Error loading file: $message" else "Error loading file",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun loadOfficeInWebView(extension: String) {
         progressBar.visibility = View.VISIBLE
@@ -254,16 +283,24 @@ class ReaderActivity : AppCompatActivity() {
             try {
                 val uri = Uri.parse(fileUriString)
                 val inputStream = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Cannot open file stream")
                 val tempFile = File(cacheDir, "temp_file.$extension")
                 tempFile.outputStream().use { output ->
-                    inputStream?.copyTo(output)
+                    inputStream.copyTo(output)
                 }
-                inputStream?.close()
+                inputStream.close()
+
+                val docUrl = "https://appassets.androidplatform.net/cache/temp_file.$extension"
 
                 withContext(Dispatchers.Main) {
                     webView.settings.javaScriptEnabled = true
                     webView.settings.domStorageEnabled = true
                     webView.settings.allowFileAccess = true
+                    webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    webView.webChromeClient = WebChromeClient()
+
+                    webView.removeJavascriptInterface("AndroidBridge")
+                    webView.addJavascriptInterface(AndroidBridge(docUrl, extension), "AndroidBridge")
 
                     val assetLoader = WebViewAssetLoader.Builder()
                         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this@ReaderActivity))
@@ -279,10 +316,26 @@ class ReaderActivity : AppCompatActivity() {
                             return assetLoader.shouldInterceptRequest(reqUri)
                         }
 
+                        override fun onReceivedError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            error: android.webkit.WebResourceError?
+                        ) {
+                            super.onReceivedError(view, request, error)
+                            if (request?.isForMainFrame == true) {
+                                progressBar.visibility = View.GONE
+                                Toast.makeText(
+                                    this@ReaderActivity,
+                                    "Error loading file: ${error?.description ?: "Viewer load failed"}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
                             progressBar.visibility = View.GONE
-                            val js = "renderDocument('https://appassets.androidplatform.net/cache/temp_file.$extension', '$extension');"
+                            val js = "if (typeof renderDocument === 'function') { renderDocument('$docUrl', '$extension'); }"
                             webView.evaluateJavascript(js, null)
                         }
                     }
@@ -293,7 +346,11 @@ class ReaderActivity : AppCompatActivity() {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
                     progressBar.visibility = View.GONE
-                    Toast.makeText(this@ReaderActivity, "Error loading file", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this@ReaderActivity,
+                        "Error loading file: ${e.localizedMessage ?: "Unknown error"}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
