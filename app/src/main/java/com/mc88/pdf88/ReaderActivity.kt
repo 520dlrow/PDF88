@@ -26,14 +26,12 @@ import org.apache.poi.hwpf.HWPFDocument
 import org.apache.poi.hwpf.extractor.WordExtractor
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor
 import org.apache.poi.xwpf.usermodel.XWPFDocument
-import org.apache.poi.xslf.extractor.XSLFPowerPointExtractor
-import org.apache.poi.xslf.usermodel.XMLSlideShow
 import org.apache.poi.xssf.extractor.XSSFExcelExtractor
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.apache.poi.hssf.extractor.ExcelExtractor
 import org.apache.poi.hssf.usermodel.HSSFWorkbook
-import org.apache.poi.hslf.extractor.PowerPointExtractor
-import org.apache.poi.hslf.usermodel.HSLFSlideShow
+import org.apache.poi.sl.extractor.SlideShowExtractor
+import org.apache.poi.sl.usermodel.SlideShowFactory
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -220,15 +218,9 @@ class ReaderActivity : AppCompatActivity() {
                         extractedText = extractor.text
                         extractor.close()
                     }
-                    "pptx" -> {
-                        val slideShow = XMLSlideShow(inputStream)
-                        val extractor = XSLFPowerPointExtractor(slideShow)
-                        extractedText = extractor.text
-                        extractor.close()
-                    }
-                    "ppt" -> {
-                        val slideShow = HSLFSlideShow(inputStream)
-                        val extractor = PowerPointExtractor(slideShow)
+                    "pptx", "ppt" -> {
+                        val slideShow = SlideShowFactory.create(inputStream)
+                        val extractor = SlideShowExtractor(slideShow)
                         extractedText = extractor.text
                         extractor.close()
                     }
