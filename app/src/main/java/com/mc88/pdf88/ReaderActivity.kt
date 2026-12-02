@@ -11,6 +11,10 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.view.MotionEvent
 import android.view.View
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -20,11 +24,13 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.webkit.WebViewAssetLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apache.poi.extractor.ExtractorFactory
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 
 class ReaderActivity : AppCompatActivity() {
@@ -37,6 +43,7 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var ivPdfPage: ImageView
     private lateinit var tvTextContent: TextView
     private lateinit var scrollViewText: ScrollView
+    private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private lateinit var zoomControls: LinearLayout
     private lateinit var navControls: LinearLayout
@@ -65,6 +72,7 @@ class ReaderActivity : AppCompatActivity() {
         ivPdfPage = findViewById(R.id.ivPdfPage)
         tvTextContent = findViewById(R.id.tvTextContent)
         scrollViewText = findViewById(R.id.scrollViewText)
+        webView = findViewById(R.id.webView)
         progressBar = findViewById(R.id.progressBar)
         zoomControls = findViewById(R.id.zoomControls)
         navControls = findViewById(R.id.navControls)
@@ -112,9 +120,13 @@ class ReaderActivity : AppCompatActivity() {
                 btnZoomIn.setOnClickListener { changeTextSize(2f) }
                 btnZoomOut.setOnClickListener { changeTextSize(-2f) }
             }
-            "doc", "docx", "xls", "xlsx", "ppt", "pptx" -> {
+            "docx", "xlsx", "pptx" -> {
+                setupWebViewMode()
+                loadOfficeInWebView(extension)
+            }
+            "doc", "xls", "ppt" -> {
                 setupTextMode()
-                loadOfficeFile()
+                loadLegacyOfficeFile()
                 btnZoomIn.setOnClickListener { changeTextSize(2f) }
                 btnZoomOut.setOnClickListener { changeTextSize(-2f) }
             }
@@ -134,6 +146,7 @@ class ReaderActivity : AppCompatActivity() {
     private fun setupTextMode() {
         ivPdfPage.visibility = View.GONE
         scrollViewText.visibility = View.VISIBLE
+        webView.visibility = View.GONE
         navControls.visibility = View.GONE
         btnBookmark.visibility = View.GONE
         zoomControls.visibility = View.VISIBLE
@@ -142,6 +155,7 @@ class ReaderActivity : AppCompatActivity() {
     private fun setupPdfMode() {
         tvTextContent.visibility = View.GONE
         scrollViewText.visibility = View.GONE
+        webView.visibility = View.GONE
         ivPdfPage.visibility = View.VISIBLE
         navControls.visibility = View.VISIBLE
         btnBookmark.visibility = View.VISIBLE
@@ -152,11 +166,22 @@ class ReaderActivity : AppCompatActivity() {
     private fun setupImageMode() {
         tvTextContent.visibility = View.GONE
         scrollViewText.visibility = View.GONE
+        webView.visibility = View.GONE
         ivPdfPage.visibility = View.VISIBLE
         navControls.visibility = View.GONE
         btnBookmark.visibility = View.GONE
         zoomControls.visibility = View.VISIBLE
         setupTouchListener()
+    }
+
+    private fun setupWebViewMode() {
+        ivPdfPage.visibility = View.GONE
+        tvTextContent.visibility = View.GONE
+        scrollViewText.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        navControls.visibility = View.GONE
+        btnBookmark.visibility = View.GONE
+        zoomControls.visibility = View.GONE
     }
 
     private fun changeTextSize(delta: Float) {
@@ -222,7 +247,58 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadOfficeFile() {
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun loadOfficeInWebView(extension: String) {
+        progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val uri = Uri.parse(fileUriString)
+                val inputStream = contentResolver.openInputStream(uri)
+                val tempFile = File(cacheDir, "temp_file.$extension")
+                tempFile.outputStream().use { output ->
+                    inputStream?.copyTo(output)
+                }
+                inputStream?.close()
+
+                withContext(Dispatchers.Main) {
+                    webView.settings.javaScriptEnabled = true
+                    webView.settings.domStorageEnabled = true
+                    webView.settings.allowFileAccess = true
+                    
+                    val assetLoader = WebViewAssetLoader.Builder()
+                        .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this@ReaderActivity))
+                        .addPathHandler("/cache/", WebViewAssetLoader.InternalStoragePathHandler(this@ReaderActivity, cacheDir))
+                        .build()
+
+                    webView.webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): WebResourceResponse? {
+                            return assetLoader.shouldInterceptRequest(request?.url)
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            super.onPageFinished(view, url)
+                            progressBar.visibility = View.GONE
+                            val js = "renderDocument('https://appassets.androidplatform.net/cache/temp_file.$extension', '$extension');"
+                            webView.evaluateJavascript(js, null)
+                        }
+                    }
+                    
+                    webView.loadUrl("https://appassets.androidplatform.net/assets/viewer.html")
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    Toast.makeText(this@ReaderActivity, "Error loading file", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun loadLegacyOfficeFile() {
         progressBar.visibility = View.VISIBLE
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -235,7 +311,7 @@ class ReaderActivity : AppCompatActivity() {
                 inputStream?.close()
 
                 withContext(Dispatchers.Main) {
-                    tvTextContent.text = extractedText.ifEmpty { "No text found in this document." }
+                    tvTextContent.text = extractedText.ifEmpty { "No text found." }
                     progressBar.visibility = View.GONE
                 }
 
@@ -243,7 +319,7 @@ class ReaderActivity : AppCompatActivity() {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
                     progressBar.visibility = View.GONE
-                    tvTextContent.text = "This file is too complex or corrupted to be read. (Out of memory or unsupported format)"
+                    tvTextContent.text = "File too complex or corrupted."
                 }
             }
         }
