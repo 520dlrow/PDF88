@@ -21,7 +21,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmpty: TextView
     private var currentThemeIndex = 0
 
-    private val pickPdfLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    private val pickFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let {
             contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             val name = getFileName(it)
@@ -46,14 +46,24 @@ class MainActivity : AppCompatActivity() {
         recyclerView.layoutManager = GridLayoutManager(this, 2)
         adapter = PdfAdapter(pdfList) { pdf ->
             val intent = Intent(this, ReaderActivity::class.java)
-            intent.putExtra("pdfUri", pdf.uriString)
-            intent.putExtra("pdfName", pdf.name)
+            intent.putExtra("fileUri", pdf.uriString)
+            intent.putExtra("fileName", pdf.name)
             startActivity(intent)
         }
         recyclerView.adapter = adapter
 
         btnAddPdf.setOnClickListener {
-            pickPdfLauncher.launch(arrayOf("application/pdf"))
+            val mimeTypes = arrayOf(
+                "application/pdf",
+                "text/plain",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.ms-excel",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.ms-powerpoint",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            )
+            pickFileLauncher.launch(mimeTypes)
         }
 
         btnTheme.setOnClickListener {
