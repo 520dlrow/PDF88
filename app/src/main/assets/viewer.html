@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0">
+    <style>
+        body { margin: 0; padding: 10px; font-family: sans-serif; background: #f0f0f0; }
+        #container { background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .docx-wrapper { padding: 0 !important; background: transparent !important; }
+        .docx { box-shadow: none !important; }
+        img { max-width: 100%; height: auto; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #ddd; padding: 8px; }
+        .slide { margin-bottom: 20px; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+    <div id="container">Loading...</div>
+    <script src="jszip.min.js"></script>
+    <script src="docx-preview.min.js"></script>
+    <script src="xlsx.full.min.js"></script>
+    <script src="jquery.min.js"></script>
+    <script src="d3.min.js"></script>
+    <script src="divs2slides.js"></script>
+    <script src="pptxjs.js"></script>
+    <script>
+        async function renderDocument(fileUrl, fileType) {
+            const container = document.getElementById('container');
+            try {
+                const response = await fetch(fileUrl);
+                const arrayBuffer = await response.arrayBuffer();
+
+                if (fileType === 'docx') {
+                    container.innerHTML = '';
+                    await docx.renderAsync(arrayBuffer, container);
+                } else if (fileType === 'xlsx') {
+                    const data = new Uint8Array(arrayBuffer);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.SheetNames[0];
+                    const html = XLSX.utils.sheet_to_html(workbook.Sheets[firstSheet]);
+                    container.innerHTML = html;
+                } else if (fileType === 'pptx') {
+                    container.innerHTML = '';
+                    $("#container").pptxToHtml({
+                        pptxFileUrl: fileUrl,
+                        slideMode: false,
+                        keyBoardShortCut: false
+                    });
+                }
+            } catch (error) {
+                container.innerHTML = '<p style="color:red;text-align:center;">Failed to render file.</p>';
+            }
+        }
+    </script>
+</body>
+</html>
