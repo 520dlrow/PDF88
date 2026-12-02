@@ -2,6 +2,7 @@ package com.mc88.pdf88
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
@@ -22,16 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.apache.poi.hwpf.HWPFDocument
-import org.apache.poi.hwpf.extractor.WordExtractor
-import org.apache.poi.xwpf.extractor.XWPFWordExtractor
-import org.apache.poi.xwpf.usermodel.XWPFDocument
-import org.apache.poi.xssf.extractor.XSSFExcelExtractor
-import org.apache.poi.xssf.usermodel.XSSFWorkbook
-import org.apache.poi.hssf.extractor.ExcelExtractor
-import org.apache.poi.hssf.usermodel.HSSFWorkbook
-import org.apache.poi.sl.extractor.SlideShowExtractor
-import org.apache.poi.sl.usermodel.SlideShowFactory
+import org.apache.poi.extractor.ExtractorFactory
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -122,9 +114,15 @@ class ReaderActivity : AppCompatActivity() {
             }
             "doc", "docx", "xls", "xlsx", "ppt", "pptx" -> {
                 setupTextMode()
-                loadOfficeFile(extension)
+                loadOfficeFile()
                 btnZoomIn.setOnClickListener { changeTextSize(2f) }
                 btnZoomOut.setOnClickListener { changeTextSize(-2f) }
+            }
+            "jpg", "jpeg", "png", "webp", "bmp" -> {
+                setupImageMode()
+                loadImage()
+                btnZoomIn.setOnClickListener { applyZoom(1.3f) }
+                btnZoomOut.setOnClickListener { applyZoom(0.7f) }
             }
             else -> {
                 setupTextMode()
@@ -147,6 +145,16 @@ class ReaderActivity : AppCompatActivity() {
         ivPdfPage.visibility = View.VISIBLE
         navControls.visibility = View.VISIBLE
         btnBookmark.visibility = View.VISIBLE
+        zoomControls.visibility = View.VISIBLE
+        setupTouchListener()
+    }
+
+    private fun setupImageMode() {
+        tvTextContent.visibility = View.GONE
+        scrollViewText.visibility = View.GONE
+        ivPdfPage.visibility = View.VISIBLE
+        navControls.visibility = View.GONE
+        btnBookmark.visibility = View.GONE
         zoomControls.visibility = View.VISIBLE
         setupTouchListener()
     }
@@ -185,46 +193,45 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadOfficeFile(extension: String) {
+    private fun loadImage() {
         progressBar.visibility = View.VISIBLE
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val uri = Uri.parse(fileUriString)
                 val inputStream = contentResolver.openInputStream(uri)
-                var extractedText = ""
-
-                when (extension) {
-                    "docx" -> {
-                        val doc = XWPFDocument(inputStream)
-                        val extractor = XWPFWordExtractor(doc)
-                        extractedText = extractor.text
-                        extractor.close()
+                val bitmap = BitmapFactory.decodeStream(inputStream)
+                inputStream?.close()
+                
+                withContext(Dispatchers.Main) {
+                    if (bitmap != null) {
+                        ivPdfPage.setImageBitmap(bitmap)
+                        matrix.reset()
+                        ivPdfPage.imageMatrix = matrix
+                    } else {
+                        Toast.makeText(this@ReaderActivity, "Failed to load image", Toast.LENGTH_SHORT).show()
                     }
-                    "doc" -> {
-                        val doc = HWPFDocument(inputStream)
-                        val extractor = WordExtractor(doc)
-                        extractedText = extractor.text
-                        extractor.close()
-                    }
-                    "xlsx" -> {
-                        val workbook = XSSFWorkbook(inputStream)
-                        val extractor = XSSFExcelExtractor(workbook)
-                        extractedText = extractor.text
-                        extractor.close()
-                    }
-                    "xls" -> {
-                        val workbook = HSSFWorkbook(inputStream)
-                        val extractor = ExcelExtractor(workbook)
-                        extractedText = extractor.text
-                        extractor.close()
-                    }
-                    "pptx", "ppt" -> {
-                        val slideShow = SlideShowFactory.create(inputStream)
-                        val extractor = SlideShowExtractor(slideShow)
-                        extractedText = extractor.text
-                        extractor.close()
-                    }
+                    progressBar.visibility = View.GONE
                 }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    Toast.makeText(this@ReaderActivity, "Error reading image", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun loadOfficeFile() {
+        progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val uri = Uri.parse(fileUriString)
+                val inputStream = contentResolver.openInputStream(uri)
+                
+                val extractor = ExtractorFactory.createExtractor(inputStream)
+                val extractedText = extractor.text
+                extractor.close()
                 inputStream?.close()
 
                 withContext(Dispatchers.Main) {
@@ -236,7 +243,7 @@ class ReaderActivity : AppCompatActivity() {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
                     progressBar.visibility = View.GONE
-                    tvTextContent.text = "Failed to read Office file. It might be corrupted or too complex."
+                    tvTextContent.text = "This file is too complex or corrupted to be read. (Out of memory or unsupported format)"
                 }
             }
         }
