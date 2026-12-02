@@ -4,7 +4,7 @@
     <application
         android:allowBackup="true"
         android:icon="@drawable/app_logo"
-        android:label="PDF88"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.PDF88">
         
